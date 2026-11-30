@@ -116,29 +116,33 @@ include 'includes/header.php';
 
     <!-- Quick Select Pills (Kota Populer & Lokasi Realtime) -->
     <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
-      <button type="button" onclick="detectUserLocation()" class="city-pill px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold border border-emerald-300 flex items-center gap-1.5 transition shadow-sm" title="Deteksi lokasi Anda secara realtime via GPS browser">
-        <i class="fa-solid fa-location-crosshairs text-emerald-700"></i>
-        <span>Lokasi Saya (GPS)</span>
+      <button id="geoLocationPillBtn" type="button" onclick="resetToGeolocation()" class="city-pill px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold border border-emerald-600 flex items-center gap-1.5 transition shadow-md ring-2 ring-emerald-500/30 cursor-pointer" title="Deteksi lokasi Anda secara realtime via GPS browser">
+        <i class="fa-solid fa-location-crosshairs"></i>
+        <span id="geoLocationPillText">Lokasi Saya (GPS)</span>
       </button>
+      <span id="customCityPill" class="hidden px-3 py-1.5 rounded-xl bg-brand-600 text-white font-bold border border-brand-600 flex items-center gap-1.5 shadow-md ring-2 ring-brand-500/30">
+        <i class="fa-solid fa-location-dot text-[11px]"></i>
+        <span id="customCityPillText"></span>
+      </span>
       <span class="text-slate-400 font-semibold flex items-center gap-1 mr-1">
         <i class="fa-solid fa-fire text-amber-500"></i> Populer:
       </span>
-      <button type="button" onclick="selectCity('1301', 'KOTA JAKARTA')" class="city-pill px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition">
+      <button type="button" data-city-id="1301" onclick="selectCity('1301', 'KOTA JAKARTA')" class="city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition cursor-pointer">
         Jakarta
       </button>
-      <button type="button" onclick="selectCity('1219', 'KOTA BANDUNG')" class="city-pill px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition">
+      <button type="button" data-city-id="1219" onclick="selectCity('1219', 'KOTA BANDUNG')" class="city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition cursor-pointer">
         Bandung
       </button>
-      <button type="button" onclick="selectCity('1638', 'KOTA SURABAYA')" class="city-pill px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition">
+      <button type="button" data-city-id="1638" onclick="selectCity('1638', 'KOTA SURABAYA')" class="city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition cursor-pointer">
         Surabaya
       </button>
-      <button type="button" onclick="selectCity('1505', 'KOTA YOGYAKARTA')" class="city-pill px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition">
+      <button type="button" data-city-id="1505" onclick="selectCity('1505', 'KOTA YOGYAKARTA')" class="city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition cursor-pointer">
         Yogyakarta
       </button>
-      <button type="button" onclick="selectCity('0228', 'KOTA MEDAN')" class="city-pill px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition">
+      <button type="button" data-city-id="0228" onclick="selectCity('0228', 'KOTA MEDAN')" class="city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition cursor-pointer">
         Medan
       </button>
-      <button type="button" onclick="selectCity('2622', 'KOTA MAKASSAR')" class="city-pill px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition">
+      <button type="button" data-city-id="2622" onclick="selectCity('2622', 'KOTA MAKASSAR')" class="city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition cursor-pointer">
         Makassar
       </button>
     </div>
@@ -765,6 +769,14 @@ include 'includes/header.php';
     const tableBody = document.getElementById('monthlyTableBody');
     const subtitle = document.getElementById('monthlyScheduleSubtitle');
 
+    const bannerBadge = document.getElementById('bannerLocationBadge');
+    const cityBadge = document.getElementById('activeCityBadge');
+    const monthlyCityBadge = document.getElementById('monthlyActiveCityBadge');
+    if (bannerBadge) bannerBadge.textContent = `${activeCityName}, INDONESIA`;
+    if (cityBadge) cityBadge.textContent = activeCityName;
+    if (monthlyCityBadge) monthlyCityBadge.textContent = activeCityName;
+    updateTwinCityToggle(activeCityName);
+
     const selectedMonth = monthSelect ? monthSelect.value : String(new Date().getMonth() + 1).padStart(2, '0');
     const selectedYear = yearSelect ? yearSelect.value : String(new Date().getFullYear());
 
@@ -980,6 +992,62 @@ include 'includes/header.php';
     searchResults.classList.remove('hidden');
   }
 
+  // Helper untuk memberi warna sorotan pada tombol quick select & tombol kembali ke geolokasi
+  function updateQuickSelectHighlight() {
+    const isManual = localStorage.getItem('myquran_user_manual_select') === 'true';
+    const geoBtn = document.getElementById('geoLocationPillBtn');
+    const geoText = document.getElementById('geoLocationPillText');
+    const customPill = document.getElementById('customCityPill');
+    const customPillText = document.getElementById('customCityPillText');
+    const quickButtons = document.querySelectorAll('.quick-city-btn');
+
+    // Update status tombol GPS (sorot aktif saat mode geolokasi, atau mode "Kembali ke Lokasi (GPS)" saat manual)
+    if (geoBtn) {
+      if (!isManual) {
+        geoBtn.className = 'city-pill px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold border border-emerald-600 flex items-center gap-1.5 transition shadow-md ring-2 ring-emerald-500/30 cursor-pointer';
+        if (geoText) geoText.textContent = 'Lokasi Saya (GPS)';
+      } else {
+        geoBtn.className = 'city-pill px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-300 flex items-center gap-1.5 transition shadow-sm cursor-pointer';
+        if (geoText) geoText.textContent = 'Kembali ke Lokasi (GPS)';
+      }
+    }
+
+    // Sorot kota yang dipilih di tombol quick select populer
+    let matchedPopular = false;
+    quickButtons.forEach((btn) => {
+      const btnCityId = btn.getAttribute('data-city-id');
+      if (isManual && btnCityId === String(activeCityId)) {
+        matchedPopular = true;
+        btn.className = 'city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-brand-600 text-white font-bold border border-brand-600 transition shadow-md ring-2 ring-brand-500/30 cursor-pointer';
+      } else {
+        btn.className = 'city-pill quick-city-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 font-semibold border border-slate-200/60 transition cursor-pointer';
+      }
+    });
+
+    // Jika memilih kota dari kolom pencarian (bukan 6 kota populer), tampilkan pill sorotan di quick select
+    if (customPill && customPillText) {
+      if (isManual && !matchedPopular && activeCityName) {
+        customPillText.textContent = activeCityName;
+        customPill.classList.remove('hidden');
+      } else {
+        customPill.classList.add('hidden');
+      }
+    }
+  }
+
+  // Kembalikan lokasi ke deteksi geolokasi realtime browser
+  function resetToGeolocation() {
+    localStorage.removeItem('myquran_user_manual_select');
+    if (searchInput) searchInput.value = '';
+    if (clearBtn) clearBtn.classList.add('hidden');
+    if (searchResults) {
+      searchResults.classList.add('hidden');
+      searchResults.innerHTML = '';
+    }
+    updateQuickSelectHighlight();
+    detectUserLocation(true);
+  }
+
   // Aksi ketika user memilih salah satu kota
   function selectCity(cityId, cityName) {
     if (searchInput) searchInput.value = cityName;
@@ -990,9 +1058,11 @@ include 'includes/header.php';
     localStorage.setItem('myquran_user_city', JSON.stringify({ id: cityId, name: cityName }));
     localStorage.setItem('myquran_user_manual_select', 'true');
 
+    activeCityId = cityId;
+    activeCityName = cityName;
+    updateQuickSelectHighlight();
+
     if (activeTab === 'month') {
-      activeCityId = cityId;
-      activeCityName = cityName;
       loadMonthlySchedule();
     } else {
       loadPrayerSchedule(cityId, cityName, activeDate);
@@ -1156,24 +1226,133 @@ include 'includes/header.php';
   }
 
   // 8. Deteksi Lokasi Realtime User saat Browser Dibuka
-  function detectUserLocation() {
+  function doReverseGeocode(latitude, longitude) {
+    const bannerBadge = document.getElementById('bannerLocationBadge');
+    if (bannerBadge) {
+      bannerBadge.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-emerald-400 mr-1"></i> MENDETEKSI LOKASI REALTIME...';
+    }
+
+    (async () => {
+      try {
+        const controller = new AbortController();
+        const fetchTimer = setTimeout(() => controller.abort(), 10000);
+
+        const geoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=id`;
+        const geoRes = await fetch(geoUrl, { signal: controller.signal });
+        clearTimeout(fetchTimer);
+        const geoData = await geoRes.json();
+
+        let foundCityOrKab = '';
+        let isExplicitKota = false;
+        let isExplicitKab = false;
+
+        if (geoData.localityInfo && Array.isArray(geoData.localityInfo.administrative)) {
+          const adminLevelObj = geoData.localityInfo.administrative.find(item =>
+            /\bkota\s+|\bkabupaten\s+|\bkab\.\s+/i.test(item.name)
+          );
+          if (adminLevelObj && adminLevelObj.name) {
+            foundCityOrKab = adminLevelObj.name;
+          }
+        }
+
+        if (!foundCityOrKab && geoData.city) {
+          foundCityOrKab = geoData.city;
+        }
+
+        if (!foundCityOrKab || (!/\bkota\b/i.test(foundCityOrKab) && !/\bkabupaten\b|\bkab\b/i.test(foundCityOrKab))) {
+          try {
+            const nomController = new AbortController();
+            const nomTimer = setTimeout(() => nomController.abort(), 8000);
+            const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=10`, { signal: nomController.signal });
+            clearTimeout(nomTimer);
+            const nomData = await nomRes.json();
+            if (nomData && nomData.address) {
+              foundCityOrKab = nomData.address.city || nomData.address.county || nomData.address.municipality || foundCityOrKab;
+            }
+          } catch (e) {}
+        }
+
+        if (!foundCityOrKab) {
+          foundCityOrKab = geoData.locality || geoData.principalSubdivision || '';
+        }
+
+        if (/\bkota\b/i.test(foundCityOrKab) && !/\bkabupaten\b|\bkab\b/i.test(foundCityOrKab)) {
+          isExplicitKota = true;
+        } else if (/\bkabupaten\b|\bkab\b/i.test(foundCityOrKab)) {
+          isExplicitKab = true;
+        }
+
+        let cleanCity = foundCityOrKab
+          .replace(/Kota Administrasi\s+/gi, '')
+          .replace(/Kota\s+/gi, '')
+          .replace(/Kabupaten\s+/gi, '')
+          .replace(/Kab\.\s+/gi, '')
+          .replace(/Daerah Khusus Ibukota\s+/gi, '')
+          .trim();
+
+        if (cleanCity) {
+          const searchUrl = `https://api.myquran.com/v2/sholat/kota/cari/${encodeURIComponent(cleanCity)}`;
+          const searchRes = await fetch(searchUrl);
+          const searchData = await searchRes.json();
+
+          if (searchData && searchData.status && Array.isArray(searchData.data) && searchData.data.length > 0) {
+            let matched = null;
+
+            if (isExplicitKota) {
+              matched = searchData.data.find(c => c.lokasi.toUpperCase().startsWith('KOTA '));
+            } else if (isExplicitKab) {
+              matched = searchData.data.find(c => c.lokasi.toUpperCase().startsWith('KAB. ') || c.lokasi.toUpperCase().startsWith('KABUPATEN '));
+            }
+
+            if (!matched) {
+              matched = searchData.data.find(c => c.lokasi.toUpperCase().startsWith('KOTA ')) || searchData.data[0];
+            }
+
+            activeCityId = matched.id;
+            activeCityName = matched.lokasi;
+            localStorage.setItem('myquran_user_city', JSON.stringify({ id: activeCityId, name: activeCityName }));
+            updateQuickSelectHighlight();
+
+            if (activeTab === 'month') {
+              loadMonthlySchedule();
+            } else {
+              loadPrayerSchedule(activeCityId, activeCityName, activeDate);
+            }
+            return;
+          }
+        }
+
+        loadPrayerSchedule(activeCityId, activeCityName, activeDate);
+      } catch (err) {
+        console.warn('Gagal reverse geocode koordinat GPS:', err);
+        loadPrayerSchedule(activeCityId, activeCityName, activeDate);
+      }
+    })();
+  }
+
+  function detectUserLocation(forceGeo = false) {
     const bannerBadge = document.getElementById('bannerLocationBadge');
 
-    // Cek apakah user sebelumnya sudah pernah memilih kota secara manual (misal KOTA KEDIRI)
+    // Cek apakah user sebelumnya sudah pernah memilih kota secara manual
     const savedCity = localStorage.getItem('myquran_user_city');
     const manualChoice = localStorage.getItem('myquran_user_manual_select');
 
-    if (manualChoice === 'true' && savedCity) {
+    if (!forceGeo && manualChoice === 'true' && savedCity) {
       try {
         const parsed = JSON.parse(savedCity);
         if (parsed.id && parsed.name) {
           activeCityId = parsed.id;
           activeCityName = parsed.name;
+          if (searchInput) searchInput.value = activeCityName;
+          if (clearBtn) clearBtn.classList.remove('hidden');
+          updateQuickSelectHighlight();
           loadPrayerSchedule(activeCityId, activeCityName, new Date());
           return;
         }
       } catch (e) {}
     }
+
+    updateQuickSelectHighlight();
 
     if (!navigator.geolocation) {
       console.log('Browser tidak mendukung Geolocation, menggunakan lokasi default:', activeCityName);
@@ -1186,116 +1365,28 @@ include 'includes/header.php';
     }
 
     navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        try {
-          // Reverse geocoding gratis via BigDataCloud (CORS-friendly, responsif, tanpa API key)
-          const geoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=id`;
-          const geoRes = await fetch(geoUrl);
-          const geoData = await geoRes.json();
-
-          // 1. Ekstraksi nama Kota / Kabupaten resmi dari BigDataCloud
-          let foundCityOrKab = '';
-          let isExplicitKota = false;
-          let isExplicitKab = false;
-
-          // Cari entitas Kota / Kabupaten di array administrative (BUKAN kelurahan/kecamatan/locality)
-          if (geoData.localityInfo && Array.isArray(geoData.localityInfo.administrative)) {
-            const adminLevelObj = geoData.localityInfo.administrative.find(item => 
-              /\bkota\s+|\bkabupaten\s+|\bkab\.\s+/i.test(item.name)
-            );
-            if (adminLevelObj && adminLevelObj.name) {
-              foundCityOrKab = adminLevelObj.name;
-            }
-          }
-
-          // Jika tidak ada di administrative array, gunakan geoData.city (BUKAN geoData.locality)
-          if (!foundCityOrKab && geoData.city) {
-            foundCityOrKab = geoData.city;
-          }
-
-          // Jika BigDataCloud belum dapat nama Kota/Kabupaten, gunakan OpenStreetMap Nominatim sebagai validator akurat
-          if (!foundCityOrKab || (!/\bkota\b/i.test(foundCityOrKab) && !/\bkabupaten\b|\bkab\b/i.test(foundCityOrKab))) {
-            try {
-              const nomRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=10`);
-              const nomData = await nomRes.json();
-              if (nomData && nomData.address) {
-                foundCityOrKab = nomData.address.city || nomData.address.county || nomData.address.municipality || foundCityOrKab;
-              }
-            } catch (e) {}
-          }
-
-          // Fallback terakhir jika semua kosong
-          if (!foundCityOrKab) {
-            foundCityOrKab = geoData.locality || geoData.principalSubdivision || '';
-          }
-
-          // Cek apakah wilayah ini eksplisit KOTA atau KABUPATEN
-          if (/\bkota\b/i.test(foundCityOrKab) && !/\bkabupaten\b|\bkab\b/i.test(foundCityOrKab)) {
-            isExplicitKota = true;
-          } else if (/\bkabupaten\b|\bkab\b/i.test(foundCityOrKab)) {
-            isExplicitKab = true;
-          }
-
-          // Bersihkan prefix untuk dicari di API MyQuran
-          let cleanCity = foundCityOrKab
-            .replace(/Kota Administrasi\s+/gi, '')
-            .replace(/Kota\s+/gi, '')
-            .replace(/Kabupaten\s+/gi, '')
-            .replace(/Kab\.\s+/gi, '')
-            .replace(/Daerah Khusus Ibukota\s+/gi, '')
-            .trim();
-
-          if (cleanCity) {
-            // Cocokkan nama kota ke REST API MyQuran
-            const searchUrl = `https://api.myquran.com/v2/sholat/kota/cari/${encodeURIComponent(cleanCity)}`;
-            const searchRes = await fetch(searchUrl);
-            const searchData = await searchRes.json();
-
-            if (searchData && searchData.status && Array.isArray(searchData.data) && searchData.data.length > 0) {
-              let matched = null;
-
-              // 1. Jika terdeteksi eksplisit sebagai "Kota"
-              if (isExplicitKota) {
-                matched = searchData.data.find(c => c.lokasi.toUpperCase().startsWith('KOTA '));
-              } else if (isExplicitKab) {
-                matched = searchData.data.find(c => c.lokasi.toUpperCase().startsWith('KAB. ') || c.lokasi.toUpperCase().startsWith('KABUPATEN '));
-              }
-
-              // 2. Prioritas cerdas: Jika ada varian "KOTA", utamakan KOTA daripada KAB.
-              // Karena secara alfabetis KAB. selalu di index 0 (contoh: KAB. KEDIRI selalu di index 0, KOTA KEDIRI di index 1)
-              if (!matched) {
-                matched = searchData.data.find(c => c.lokasi.toUpperCase().startsWith('KOTA ')) || searchData.data[0];
-              }
-
-              activeCityId = matched.id;
-              activeCityName = matched.lokasi;
-
-              // Simpan ke localStorage untuk akses cepat berikutnya
-              localStorage.setItem('myquran_user_city', JSON.stringify({ id: activeCityId, name: activeCityName }));
-
-              loadPrayerSchedule(activeCityId, activeCityName, new Date());
-              return;
-            }
-          }
-
-          // Fallback jika nama kota tidak ditemukan di database MyQuran
-          loadPrayerSchedule(activeCityId, activeCityName, new Date());
-        } catch (err) {
-          console.warn('Gagal reverse geocode koordinat GPS:', err);
-          loadPrayerSchedule(activeCityId, activeCityName, new Date());
-        }
+      (position) => {
+        doReverseGeocode(position.coords.latitude, position.coords.longitude);
       },
       (error) => {
-        // User menolak akses lokasi atau waktu request habis -> gunakan lokasi default (Jakarta)
-        console.log('Izin lokasi tidak diberikan atau timeout, menggunakan lokasi default:', activeCityName);
-        loadPrayerSchedule(activeCityId, activeCityName, new Date());
+        if (error.code === error.PERMISSION_DENIED) {
+          console.log('Izin lokasi tidak diberikan, menggunakan lokasi default:', activeCityName);
+          loadPrayerSchedule(activeCityId, activeCityName, activeDate);
+        } else {
+          console.log('Percobaan pertama gagal (kode:', error.code, '), mencoba highAccuracy...');
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              doReverseGeocode(pos.coords.latitude, pos.coords.longitude);
+            },
+            () => {
+              console.log('Lokasi tidak dapat diperoleh atau timeout, menggunakan lokasi default:', activeCityName);
+              loadPrayerSchedule(activeCityId, activeCityName, activeDate);
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+          );
+        }
       },
-      {
-        enableHighAccuracy: true,
-        timeout: 8000,
-        maximumAge: 300000 // Cache posisi selama 5 menit
-      }
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }
     );
   }
 
@@ -1308,8 +1399,9 @@ include 'includes/header.php';
     const dateInput = document.getElementById('datePickerInput');
     if (dateInput) dateInput.value = formatDateToInput(new Date());
 
-    // Deteksi lokasi realtime user saat browser dibuka
-    detectUserLocation();
+    // Pastikan setiap kali user baru membuka/reload web langsung akses geolokasi untuk menentukan lokasi
+    localStorage.removeItem('myquran_user_manual_select');
+    detectUserLocation(true);
   });
 </script>
 
