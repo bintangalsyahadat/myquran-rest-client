@@ -533,6 +533,34 @@ include 'includes/header.php';
   </div>
 </div>
 
+<!-- ================= MODAL KONFIRMASI MULAI PUTAR SURAH ================= -->
+<div id="confirmPlaySurahModal" class="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm hidden flex items-center justify-center p-4 transition-all">
+  <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl border border-slate-100 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200 relative">
+    <button id="btnClosePlaySurahModal" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition" title="Batal">
+      <i class="fa-solid fa-xmark text-xs"></i>
+    </button>
+    <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl mx-auto shadow-inner">
+      <i class="fa-solid fa-circle-play"></i>
+    </div>
+    <div class="space-y-1.5">
+      <h4 class="text-base font-extrabold text-slate-900">Putar Murottal Surah</h4>
+      <p id="confirmPlaySurahMessage" class="text-xs text-slate-500 leading-relaxed">
+        Posisi terakhir berada di Ayat <span class="font-bold text-slate-800">1</span>. Pilih titik mulai pemutaran audio:
+      </p>
+    </div>
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2">
+      <button id="btnPlaySurahFromStart" type="button" class="flex-1 py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs transition flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-backward-step text-[11px]"></i>
+        <span>Mulai dari Awal</span>
+      </button>
+      <button id="btnPlaySurahFromAyat" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/20 transition flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-play text-[11px]"></i>
+        <span id="labelPlayFromAyat">Lanjut Ayat 1</span>
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
   // State untuk pagination chunking ayat MyQuran & deteksi ayat terlihat
   let currentSurahNumber = null;
@@ -542,6 +570,8 @@ include 'includes/header.php';
   let currentSurahArti = '';
   let currentLoadedAyatCount = 0;
   let highestVisibleAyah = 1; // Menyimpan nomor ayat tertinggi yang benar-benar pernah terlihat di layar
+  let selectedAyahForSurahPlay = null; // Menyimpan ayat terakhir yang dipilih/dibuka/diputar user
+  let hasUserScrolledModal = false; // Menandakan apakah user benar-benar sudah scroll di modal
   const CHUNK_SIZE = 30; // Batas maksimal per request dari API MyQuran
 
   // Global Audio Controller State
@@ -636,6 +666,7 @@ include 'includes/header.php';
     }
 
     // Scroll langsung ke kartu ayat target
+    selectedAyahForSurahPlay = targetAyah;
     const targetCard = document.getElementById(`ayat-${targetAyah}`);
     if (targetCard) {
       targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -770,10 +801,57 @@ include 'includes/header.php';
       return;
     }
 
-    // KASUS 3: Memulai pemutaran surah berurutan dari ayat 1
+    // KASUS 3: Memulai pemutaran surah berurutan (cek posisi terakhir / ayat terpilih)
+    const resumeAyah = getResumeAyahForSurahPlay();
+    if (resumeAyah && resumeAyah > 1 && resumeAyah <= currentSurahTotalAyat) {
+      openConfirmPlaySurahModal(resumeAyah);
+      return;
+    }
+
+    await startFullSurahFrom(1);
+  }
+
+  // Ambil nomor ayat posisi terakhir atau ayat yang sedang dipilih untuk konfirmasi Putar Surah
+  function getResumeAyahForSurahPlay() {
+    if (currentAudioMode === 'ayah' && currentPlayingAyahNo && currentPlayingAyahNo > 1) {
+      return currentPlayingAyahNo;
+    }
+    if (selectedAyahForSurahPlay && selectedAyahForSurahPlay > 1) {
+      return selectedAyahForSurahPlay;
+    }
+    if (hasUserScrolledModal && highestVisibleAyah && highestVisibleAyah > 1) {
+      return highestVisibleAyah;
+    }
+    return null;
+  }
+
+  let pendingResumeAyahNo = 1;
+
+  function openConfirmPlaySurahModal(resumeAyah) {
+    pendingResumeAyahNo = resumeAyah;
+    const modal = document.getElementById('confirmPlaySurahModal');
+    const msg = document.getElementById('confirmPlaySurahMessage');
+    const labelBtn = document.getElementById('labelPlayFromAyat');
+
+    if (msg) {
+      msg.innerHTML = `Posisi terakhir pada Surah <span class="font-bold text-slate-800">${currentSurahLatinName}</span> berada di <span class="font-bold text-amber-700">Ayat ${resumeAyah}</span>. Mulai putar dari awal atau lanjut dari ayat tersebut?`;
+    }
+    if (labelBtn) {
+      labelBtn.textContent = `Lanjut Ayat ${resumeAyah}`;
+    }
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  // Mulai pemutaran full surah dari nomor ayat tertentu
+  async function startFullSurahFrom(startAyahNo) {
     stopCurrentAudio();
     isAutoPlayingSurah = true;
     currentAudioMode = 'surah';
+    selectedAyahForSurahPlay = startAyahNo;
+
+    const iconFull = document.getElementById('iconPlayFullSurah');
+    const labelFull = document.getElementById('labelPlayFullSurah');
+    const btnFull = document.getElementById('btnPlayFullSurah');
 
     if (iconFull) iconFull.className = 'fa-solid fa-pause text-white';
     if (labelFull) labelFull.textContent = 'Jeda Surah';
@@ -781,7 +859,7 @@ include 'includes/header.php';
       btnFull.className = 'inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/30 transition-all duration-200 hover:scale-105 active:scale-95';
     }
 
-    await playNextAyahInSequence(1);
+    await playNextAyahInSequence(startAyahNo);
   }
 
   // Putar ayat berikutnya dalam playlist berurutan (auto-fetch jika belum ada di DOM)
@@ -862,6 +940,7 @@ include 'includes/header.php';
 
     // Jika sebelumnya sedang dalam mode auto-play surah, matikan flag surah agar fokus ke ayat tunggal
     isAutoPlayingSurah = false;
+    selectedAyahForSurahPlay = ayahNo;
 
     // KASUS 1: Ayat yang sama sedang berbunyi -> Pause (Jeda)
     if (currentAudioMode === 'ayah' && currentPlayingAyahNo === ayahNo && !globalAudio.paused) {
@@ -969,6 +1048,15 @@ include 'includes/header.php';
     currentSurahArti = arti;
     currentLoadedAyatCount = 0;
     highestVisibleAyah = initialAyahToScroll || 1; // Set ke ayat awal jika dari bookmark
+    selectedAyahForSurahPlay = initialAyahToScroll && initialAyahToScroll > 1 ? initialAyahToScroll : null;
+    hasUserScrolledModal = false;
+    if (listContainer) {
+      listContainer.onscroll = () => {
+        if (listContainer.scrollTop > 80) {
+          hasUserScrolledModal = true;
+        }
+      };
+    }
 
     title.innerHTML = `${namaLatin} <span class="font-arabic font-normal text-amber-700 ml-2">(${namaArab})</span>`;
     subtitle.innerHTML = `Arti: ${arti} &bull; Total: ${totalAyat} Ayat`;
@@ -1112,6 +1200,39 @@ include 'includes/header.php';
     }
   });
 
+  document.getElementById('btnClosePlaySurahModal').addEventListener('click', () => {
+    document.getElementById('confirmPlaySurahModal').classList.add('hidden');
+  });
+
+  document.getElementById('btnPlaySurahFromStart').addEventListener('click', () => {
+    document.getElementById('confirmPlaySurahModal').classList.add('hidden');
+    startFullSurahFrom(1);
+  });
+
+  document.getElementById('btnPlaySurahFromAyat').addEventListener('click', () => {
+    document.getElementById('confirmPlaySurahModal').classList.add('hidden');
+    startFullSurahFrom(pendingResumeAyahNo || 1);
+  });
+
+  // Pilih ayat secara manual saat kartu ayat diklik (selain tombol & seleksi teks)
+  function selectAyahForPlayback(ayahNo, event) {
+    if (event && event.target && event.target.closest('button')) return;
+    if (window.getSelection && window.getSelection().toString().trim().length > 0) return;
+
+    selectedAyahForSurahPlay = ayahNo;
+    saveLastReadBookmark(ayahNo);
+
+    const card = document.getElementById(`ayat-${ayahNo}`);
+    if (card && currentPlayingAyahNo !== ayahNo) {
+      card.classList.add('border-amber-400', 'ring-2', 'ring-amber-300/40');
+      setTimeout(() => {
+        if (currentPlayingAyahNo !== ayahNo) {
+          card.classList.remove('border-amber-400', 'ring-2', 'ring-amber-300/40');
+        }
+      }, 1200);
+    }
+  }
+
   // Fetch Chunk Ayat Berikutnya (1-30, 31-60, 61-90, dst)
   async function fetchNextAyatChunk() {
     const loadArea = document.getElementById('loadMoreAyatArea');
@@ -1156,7 +1277,7 @@ include 'includes/header.php';
           const audioUrl = loadedAyatAudioMap[ayahNo] || ayat.audio || '';
 
           return `
-            <div id="${ayahId}" class="p-5 sm:p-6 rounded-3xl bg-slate-50 border border-slate-200/90 space-y-4 transition-all duration-300 hover:border-amber-300">
+            <div id="${ayahId}" onclick="selectAyahForPlayback(${ayahNo}, event)" class="p-5 sm:p-6 rounded-3xl bg-slate-50 border border-slate-200/90 space-y-4 transition-all duration-300 hover:border-amber-300 cursor-pointer">
               <!-- Baris Nomor Ayat & Action Button -->
               <div class="flex items-center justify-between border-b border-slate-200/80 pb-3">
                 <div class="flex items-center gap-2">
@@ -1302,6 +1423,11 @@ include 'includes/header.php';
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const confirmPlayModal = document.getElementById('confirmPlaySurahModal');
+      if (confirmPlayModal && !confirmPlayModal.classList.contains('hidden')) {
+        confirmPlayModal.classList.add('hidden');
+        return;
+      }
       const confirmModal = document.getElementById('confirmSwitchModal');
       // Jika modal konfirmasi sedang terbuka, tutup modal konfirmasi terlebih dahulu
       if (confirmModal && !confirmModal.classList.contains('hidden')) {
