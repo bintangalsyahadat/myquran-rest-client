@@ -1,3 +1,8 @@
+<?php
+$pageTitle = 'Beranda & Jadwal Sholat';
+include 'includes/header.php';
+?>
+
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
   
   <!-- ================= HERO BANNER ================= -->
