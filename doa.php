@@ -324,7 +324,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ar: "بِاسْمِكَ اللّٰهُمَّ اَحْيَا وَاَمُوْتُ",
       tr: "Bismika Allahumma ahyaa wa amuut.",
       idn: "Dengan nama-Mu ya Allah, aku hidup dan aku mati.",
-      grup: "Doa Sehari-hari"
+      grup: "Doa Sehari-hari",
+      tentang: "Sumber: Hisnul Muslim / Doa Harian Pilihan."
     },
     {
       id: 2,
@@ -332,7 +333,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ar: "اَلْحَمْدُ لِلّٰهِ الَّذِيْ اَحْيَانَا بَعْدَ مَا اَمَاتَنَا وَاِلَيْهِ النُّشُوْرُ",
       tr: "Alhamdulillahilladzi ahyana ba'da ma amatana wa ilaihin nusyur.",
       idn: "Segala puji bagi Allah yang telah menghidupkan kami setelah mematikan kami, dan kepada-Nya lah tempat kembali.",
-      grup: "Doa Sehari-hari"
+      grup: "Doa Sehari-hari",
+      tentang: "Sumber: Hisnul Muslim / Doa Harian Pilihan."
     },
     {
       id: 3,
@@ -424,7 +426,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ar: item.ar || item.arab || item.arabic || '',
       tr: item.tr || item.latin || '',
       idn: item.idn || item.arti || item.indo || item.translation || '',
-      grup: item.grup || item.kategori || item.category || 'Doa Harian'
+      grup: item.grup || item.kategori || item.category || 'Doa Harian',
+      tentang: (item.tentang || item.keterangan || item.sumber || '').trim()
     };
   }
 
@@ -473,7 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Update Stats
     const totalCount = allDoa.length;
     statTotalDoa.textContent = `${totalCount}+`;
-    heroBadgeTotal.innerHTML = `<i class="fa-solid fa-hands-praying text-amber-300"></i> Koleksi ${totalCount} Doa Harian & Dzikir Sahih`;
+    heroBadgeTotal.textContent = `Koleksi ${totalCount} Doa Harian & Dzikir Sahih`;
 
     // Ambil semua kategori unik
     populateCategories();
@@ -563,13 +566,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return false;
       }
 
-      // Filter Search Query (Nama, Latin, Arti)
+      // Filter Search Query (Nama, Latin, Arti, Kategori, Sumber/Keterangan)
       if (searchQuery) {
         const matchNama = item.nama && item.nama.toLowerCase().includes(searchQuery);
         const matchTr = item.tr && item.tr.toLowerCase().includes(searchQuery);
         const matchIdn = item.idn && item.idn.toLowerCase().includes(searchQuery);
         const matchGrup = item.grup && item.grup.toLowerCase().includes(searchQuery);
-        return matchNama || matchTr || matchIdn || matchGrup;
+        const matchTentang = item.tentang && item.tentang.toLowerCase().includes(searchQuery);
+        return matchNama || matchTr || matchIdn || matchGrup || matchTentang;
       }
 
       return true;
@@ -630,6 +634,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // CREATE CARD ELEMENT
   function createDoaCard(item, displayIndex) {
     const isBookmarked = bookmarkedIds.has(item.id);
+    const hasTentang = Boolean(item.tentang);
+    const autoExpandTentang = Boolean(hasTentang && searchQuery && item.tentang.toLowerCase().includes(searchQuery));
     const card = document.createElement('div');
     card.className = 'glass-card rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 space-y-6 relative overflow-hidden group';
 
@@ -678,7 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ${item.ar ? `
       <div class="py-2">
         <p class="font-arabic text-2xl sm:text-3xl text-right leading-loose text-slate-900 select-all" dir="rtl">
-          ${item.ar}
+          ${escapeHtml(item.ar)}
         </p>
       </div>
       ` : ''}
@@ -708,11 +714,35 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
       ` : ''}
 
-      <!-- FOOTER CARD QUICK COPY BAR -->
-      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+      <!-- SUMBER HADIS & KETERANGAN (COLLAPSIBLE) -->
+      ${hasTentang ? `
+      <div class="tentang-panel ${autoExpandTentang ? '' : 'hidden'} bg-slate-50/90 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-2">
+        <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <i class="fa-solid fa-scroll text-sky-600"></i>
+          <span>Sumber Hadis &amp; Keterangan</span>
+        </div>
+        <div class="text-xs sm:text-sm leading-relaxed text-slate-600 break-words">
+          ${formatTentangHtml(item.tentang, searchQuery)}
+        </div>
+      </div>
+      ` : ''}
+
+      <!-- FOOTER CARD QUICK COPY & SUMBER BAR -->
+      <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+        ${hasTentang ? `
+        <button
+          type="button"
+          class="btn-toggle-tentang inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold border border-sky-200/70 transition-all"
+          aria-expanded="${autoExpandTentang ? 'true' : 'false'}">
+          <i class="fa-solid fa-book-open text-sky-600"></i>
+          <span>Sumber Hadis &amp; Keterangan</span>
+          <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 ${autoExpandTentang ? 'rotate-180' : ''}"></i>
+        </button>
+        ` : `
         <span class="flex items-center gap-1.5">
-          <i class="fa-solid fa-check text-emerald-500"></i> Sahih & Terverifikasi
+          <i class="fa-solid fa-check text-emerald-500"></i> Sahih &amp; Terverifikasi
         </span>
+        `}
         <button 
           type="button" 
           class="btn-copy-doa inline-flex items-center gap-1.5 font-bold text-sky-600 hover:text-sky-700 transition"
@@ -722,6 +752,20 @@ document.addEventListener('DOMContentLoaded', () => {
         </button>
       </div>
     `;
+
+    // Event listener untuk toggle Sumber Hadis & Keterangan
+    const btnToggleTentang = card.querySelector('.btn-toggle-tentang');
+    const tentangPanel = card.querySelector('.tentang-panel');
+    if (btnToggleTentang && tentangPanel) {
+      btnToggleTentang.addEventListener('click', () => {
+        const isHidden = tentangPanel.classList.toggle('hidden');
+        btnToggleTentang.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+        const chevron = btnToggleTentang.querySelector('.fa-chevron-down');
+        if (chevron) {
+          chevron.classList.toggle('rotate-180', !isHidden);
+        }
+      });
+    }
 
     // Event listener untuk tombol Salin
     card.querySelectorAll('.btn-copy-doa').forEach(btn => {
@@ -748,6 +792,7 @@ document.addEventListener('DOMContentLoaded', () => {
       (item.ar ? `${item.ar}\n\n` : '') +
       (item.tr ? `Latin: ${item.tr}\n\n` : '') +
       (item.idn ? `Artinya: "${item.idn}"\n\n` : '') +
+      (item.tentang ? `Sumber & Keterangan:\n${item.tentang}\n\n` : '') +
       `Kategori: ${item.grup || 'Doa Harian'} - Sumber: MyQuran Platform`;
 
     if (navigator.clipboard && window.isSecureContext) {
@@ -985,12 +1030,19 @@ document.addEventListener('DOMContentLoaded', () => {
     loadingSkeleton.classList.add('hidden');
   }
 
+  // UTILITY: FORMAT SUMBER & KETERANGAN (PRESERVE PARAGRAPH BREAKS)
+  function formatTentangHtml(text, query) {
+    if (!text) return '';
+    const normalized = text.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+    return highlightText(normalized, query).replace(/\n/g, '<br>');
+  }
+
   // UTILITY: HIGHLIGHT TEXT
   function highlightText(text, query) {
     if (!text) return '';
     if (!query) return escapeHtml(text);
     const escapedText = escapeHtml(text);
-    const escapedQuery = escapeHtml(query);
+    const escapedQuery = escapeHtml(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escapedQuery})`, 'gi');
     return escapedText.replace(regex, '<mark class="bg-amber-200 text-slate-900 rounded px-1 py-0.5 font-bold">$1</mark>');
   }
