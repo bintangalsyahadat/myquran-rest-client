@@ -30,6 +30,7 @@ final class AppTest extends TestCase
     public function testRequiredFilesExist(): void
     {
         $requiredFiles = [
+            'doa.php',
             'index.php',
             'includes/header.php',
             'includes/footer.php',
