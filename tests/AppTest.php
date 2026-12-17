@@ -32,6 +32,7 @@ final class AppTest extends TestCase
         $requiredFiles = [
             'doa.php',
             'index.php',
+            'asmaulhusna.php',
             'includes/header.php',
             'includes/footer.php',
             'AGENTS.md',
