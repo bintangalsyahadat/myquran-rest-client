@@ -358,8 +358,27 @@ include 'includes/header.php';
           </button>
         </div>
 
+        <!-- Tombol Putar Full Surah Audio -->
+        <button id="btnPlayFullSurah" onclick="toggleFullSurahAudio()" class="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md shadow-amber-500/20 transition-all duration-200 hover:scale-105 active:scale-95" title="Putar Murottal Full Surah">
+          <i id="iconPlayFullSurah" class="fa-solid fa-play text-white"></i>
+          <span id="labelPlayFullSurah" class="hidden sm:inline">Putar Surah</span>
+        </button>
+
         <button onclick="closeAyatModal()" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition shrink-0" title="Tutup Modal">
           <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Audio Player Banner (Tampil saat audio ayat atau full surah sedang berbunyi) -->
+    <div id="modalAudioBanner" class="hidden px-5 py-2.5 bg-amber-50/90 border-b border-amber-200/70 flex items-center justify-between text-xs text-amber-900">
+      <div class="flex items-center gap-2.5 overflow-hidden">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+        <span id="audioPlayingInfo" class="font-bold truncate text-[11px] sm:text-xs">Memutar audio...</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="stopCurrentAudio()" class="px-2.5 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-200 text-amber-900 font-bold text-[11px] transition">
+          <i class="fa-solid fa-stop text-[10px] mr-1"></i> Berhenti
         </button>
       </div>
     </div>
@@ -413,6 +432,34 @@ include 'includes/header.php';
   </div>
 </div>
 
+<!-- ================= MODAL KONFIRMASI MULAI PUTAR SURAH ================= -->
+<div id="confirmPlaySurahModal" class="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm hidden flex items-center justify-center p-4 transition-all">
+  <div class="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl border border-slate-100 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200 relative">
+    <button id="btnClosePlaySurahModal" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition" title="Batal">
+      <i class="fa-solid fa-xmark text-xs"></i>
+    </button>
+    <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl mx-auto shadow-inner">
+      <i class="fa-solid fa-circle-play"></i>
+    </div>
+    <div class="space-y-1.5">
+      <h4 class="text-base font-extrabold text-slate-900">Putar Murottal Surah</h4>
+      <p id="confirmPlaySurahMessage" class="text-xs text-slate-500 leading-relaxed">
+        Posisi terakhir berada di Ayat <span class="font-bold text-slate-800">1</span>. Pilih titik mulai pemutaran audio:
+      </p>
+    </div>
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2">
+      <button id="btnPlaySurahFromStart" type="button" class="flex-1 py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs transition flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-backward-step text-[11px]"></i>
+        <span>Mulai dari Awal</span>
+      </button>
+      <button id="btnPlaySurahFromAyat" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/20 transition flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-play text-[11px]"></i>
+        <span id="labelPlayFromAyat">Lanjut Ayat 1</span>
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
   let currentSurahNumber = null;
   let currentSurahTotalAyat = 0;
@@ -421,7 +468,15 @@ include 'includes/header.php';
   let currentSurahArti = '';
   let currentLoadedAyatCount = 0;
   let highestVisibleAyah = 1;
+  let selectedAyahForSurahPlay = null;
+  let hasUserScrolledModal = false;
   const CHUNK_SIZE = 30;
+
+  let globalAudio = new Audio();
+  let currentAudioMode = null;
+  let currentPlayingAyahNo = null;
+  let isAutoPlayingSurah = false;
+  let loadedAyatAudioMap = {};
 
   // Fitur Lompat Langsung ke Nomor Ayat (Jump to Ayah)
   async function jumpToAyah() {
@@ -435,24 +490,360 @@ include 'includes/header.php';
       return;
     }
 
+    const banner = document.getElementById('modalAudioBanner');
+    const audioInfo = document.getElementById('audioPlayingInfo');
+
     while (targetAyah > currentLoadedAyatCount && currentLoadedAyatCount < currentSurahTotalAyat) {
+      if (audioInfo) {
+        audioInfo.innerHTML = `Memuat ayat untuk mencapai nomor ${targetAyah}...`;
+        banner.classList.remove('hidden');
+      }
       await fetchNextAyatChunk();
     }
 
+    if (banner && (!currentAudioMode || globalAudio.paused)) {
+      banner.classList.add('hidden');
+    }
+
+    selectedAyahForSurahPlay = targetAyah;
     const targetCard = document.getElementById(`ayat-${targetAyah}`);
     if (targetCard) {
       targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
       targetCard.classList.add('border-amber-500', 'ring-2', 'ring-amber-400/50');
       setTimeout(() => {
-        targetCard.classList.remove('border-amber-500', 'ring-2', 'ring-amber-400/50');
+        if (currentPlayingAyahNo !== targetAyah) {
+          targetCard.classList.remove('border-amber-500', 'ring-2', 'ring-amber-400/50');
+        }
       }, 2000);
     }
 
     input.value = '';
   }
 
+  globalAudio.addEventListener('ended', async () => {
+    if (isAutoPlayingSurah && currentAudioMode === 'surah') {
+      const nextAyahNo = currentPlayingAyahNo + 1;
+      if (nextAyahNo <= currentSurahTotalAyat) {
+        await playNextAyahInSequence(nextAyahNo);
+      } else {
+        stopCurrentAudio();
+      }
+    } else {
+      stopCurrentAudio();
+    }
+  });
+
+  globalAudio.addEventListener('error', (e) => {
+    console.error("Audio playback error:", e);
+    const audioInfo = document.getElementById('audioPlayingInfo');
+    if (audioInfo) audioInfo.textContent = 'Gagal memutar audio (format/link tidak dapat diakses).';
+    setTimeout(() => {
+      stopCurrentAudio();
+    }, 2500);
+  });
+
+  function stopCurrentAudio() {
+    isAutoPlayingSurah = false;
+    if (!globalAudio.paused) {
+      globalAudio.pause();
+    }
+    globalAudio.currentTime = 0;
+
+    const iconFull = document.getElementById('iconPlayFullSurah');
+    const labelFull = document.getElementById('labelPlayFullSurah');
+    const btnFull = document.getElementById('btnPlayFullSurah');
+    if (iconFull) iconFull.className = 'fa-solid fa-play text-white';
+    if (labelFull) labelFull.textContent = 'Putar Surah';
+    if (btnFull) {
+      btnFull.className = 'inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md shadow-amber-500/20 transition-all duration-200 hover:scale-105 active:scale-95';
+    }
+
+    if (currentPlayingAyahNo !== null) {
+      const activeCard = document.getElementById(`ayat-${currentPlayingAyahNo}`);
+      if (activeCard) {
+        activeCard.classList.remove('border-amber-500', 'ring-2', 'ring-amber-400/50', 'bg-amber-50/40');
+        activeCard.classList.add('border-slate-200/90', 'bg-slate-50');
+      }
+      const activeAyahBtn = document.getElementById(`btnPlayAyah-${currentPlayingAyahNo}`);
+      if (activeAyahBtn) {
+        activeAyahBtn.innerHTML = `<i class="fa-solid fa-play text-[10px]"></i><span>Audio</span>`;
+        activeAyahBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-amber-500 hover:border-amber-500 hover:text-white text-slate-700 text-xs font-bold transition shadow-sm hover:scale-105 active:scale-95';
+      }
+    }
+
+    const banner = document.getElementById('modalAudioBanner');
+    if (banner) banner.classList.add('hidden');
+
+    currentAudioMode = null;
+    currentPlayingAyahNo = null;
+  }
+
+  async function toggleFullSurahAudio() {
+    const iconFull = document.getElementById('iconPlayFullSurah');
+    const labelFull = document.getElementById('labelPlayFullSurah');
+    const btnFull = document.getElementById('btnPlayFullSurah');
+    const banner = document.getElementById('modalAudioBanner');
+    const audioInfo = document.getElementById('audioPlayingInfo');
+
+    if (currentAudioMode === 'surah' && !globalAudio.paused) {
+      globalAudio.pause();
+      if (iconFull) iconFull.className = 'fa-solid fa-play text-amber-800';
+      if (labelFull) labelFull.textContent = 'Lanjut Surah';
+      if (btnFull) {
+        btnFull.className = 'inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold text-xs shadow-sm transition-all duration-200 hover:scale-105 active:scale-95';
+      }
+      if (audioInfo) {
+        audioInfo.innerHTML = `<span class="text-amber-700 italic font-semibold">(Dijeda)</span> Surah <b>${currentSurahLatinName}</b> &bull; Ayat ${currentPlayingAyahNo || 1} &bull; Misyari Rasyid`;
+      }
+      if (currentPlayingAyahNo) {
+        const activeAyahBtn = document.getElementById(`btnPlayAyah-${currentPlayingAyahNo}`);
+        if (activeAyahBtn) {
+          activeAyahBtn.innerHTML = `<i class="fa-solid fa-play text-[10px]"></i><span>Lanjut</span>`;
+          activeAyahBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold transition shadow-sm hover:scale-105 active:scale-95';
+        }
+      }
+      return;
+    }
+
+    if (currentAudioMode === 'surah' && globalAudio.paused && globalAudio.src) {
+      try {
+        await globalAudio.play();
+        if (iconFull) iconFull.className = 'fa-solid fa-pause text-white';
+        if (labelFull) labelFull.textContent = 'Jeda Surah';
+        if (btnFull) {
+          btnFull.className = 'inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/30 transition-all duration-200 hover:scale-105 active:scale-95';
+        }
+        if (audioInfo) {
+          audioInfo.innerHTML = `Memutar Surah <b>${currentSurahLatinName}</b> &bull; <b>Ayat ${currentPlayingAyahNo}</b> dari ${currentSurahTotalAyat} &bull; Qari: Misyari Rasyid`;
+          banner.classList.remove('hidden');
+        }
+        if (currentPlayingAyahNo) {
+          const activeAyahBtn = document.getElementById(`btnPlayAyah-${currentPlayingAyahNo}`);
+          if (activeAyahBtn) {
+            activeAyahBtn.innerHTML = `<i class="fa-solid fa-pause text-[10px]"></i><span>Jeda</span>`;
+            activeAyahBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-md shadow-amber-600/20 hover:scale-105 active:scale-95';
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      return;
+    }
+
+    const resumeAyah = getResumeAyahForSurahPlay();
+    if (resumeAyah && resumeAyah > 1 && resumeAyah <= currentSurahTotalAyat) {
+      openConfirmPlaySurahModal(resumeAyah);
+      return;
+    }
+
+    await startFullSurahFrom(1);
+  }
+
+  function getResumeAyahForSurahPlay() {
+    if (currentAudioMode === 'ayah' && currentPlayingAyahNo && currentPlayingAyahNo > 1) {
+      return currentPlayingAyahNo;
+    }
+    if (selectedAyahForSurahPlay && selectedAyahForSurahPlay > 1) {
+      return selectedAyahForSurahPlay;
+    }
+    if (hasUserScrolledModal && highestVisibleAyah && highestVisibleAyah > 1) {
+      return highestVisibleAyah;
+    }
+    return null;
+  }
+
+  let pendingResumeAyahNo = 1;
+
+  function openConfirmPlaySurahModal(resumeAyah) {
+    pendingResumeAyahNo = resumeAyah;
+    const modal = document.getElementById('confirmPlaySurahModal');
+    const msg = document.getElementById('confirmPlaySurahMessage');
+    const labelBtn = document.getElementById('labelPlayFromAyat');
+
+    if (msg) {
+      msg.innerHTML = `Posisi terakhir pada Surah <span class="font-bold text-slate-800">${currentSurahLatinName}</span> berada di <span class="font-bold text-amber-700">Ayat ${resumeAyah}</span>. Mulai putar dari awal atau lanjut dari ayat tersebut?`;
+    }
+    if (labelBtn) {
+      labelBtn.textContent = `Lanjut Ayat ${resumeAyah}`;
+    }
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  async function startFullSurahFrom(startAyahNo) {
+    stopCurrentAudio();
+    isAutoPlayingSurah = true;
+    currentAudioMode = 'surah';
+    selectedAyahForSurahPlay = startAyahNo;
+
+    const iconFull = document.getElementById('iconPlayFullSurah');
+    const labelFull = document.getElementById('labelPlayFullSurah');
+    const btnFull = document.getElementById('btnPlayFullSurah');
+
+    if (iconFull) iconFull.className = 'fa-solid fa-pause text-white';
+    if (labelFull) labelFull.textContent = 'Jeda Surah';
+    if (btnFull) {
+      btnFull.className = 'inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/30 transition-all duration-200 hover:scale-105 active:scale-95';
+    }
+
+    await playNextAyahInSequence(startAyahNo);
+  }
+
+  async function playNextAyahInSequence(targetAyahNo) {
+    if (!isAutoPlayingSurah) return;
+
+    const banner = document.getElementById('modalAudioBanner');
+    const audioInfo = document.getElementById('audioPlayingInfo');
+
+    while (targetAyahNo > currentLoadedAyatCount && currentLoadedAyatCount < currentSurahTotalAyat) {
+      if (audioInfo) {
+        audioInfo.innerHTML = `Mengambil ayat ${targetAyahNo}...`;
+        banner.classList.remove('hidden');
+      }
+      await fetchNextAyatChunk();
+    }
+
+    let audioUrl = loadedAyatAudioMap[targetAyahNo];
+    if (!audioUrl) {
+      stopCurrentAudio();
+      return;
+    }
+
+    if (currentPlayingAyahNo !== null && currentPlayingAyahNo !== targetAyahNo) {
+      const prevCard = document.getElementById(`ayat-${currentPlayingAyahNo}`);
+      if (prevCard) {
+        prevCard.classList.remove('border-amber-500', 'ring-2', 'ring-amber-400/50', 'bg-amber-50/40');
+        prevCard.classList.add('border-slate-200/90', 'bg-slate-50');
+      }
+      const prevBtn = document.getElementById(`btnPlayAyah-${currentPlayingAyahNo}`);
+      if (prevBtn) {
+        prevBtn.innerHTML = `<i class="fa-solid fa-play text-[10px]"></i><span>Audio</span>`;
+        prevBtn.classList.remove('bg-amber-600', 'text-white', 'border-amber-600');
+        prevBtn.classList.add('bg-white', 'text-slate-600', 'border-slate-200');
+      }
+    }
+
+    currentPlayingAyahNo = targetAyahNo;
+    const currentCard = document.getElementById(`ayat-${targetAyahNo}`);
+    const currentBtn = document.getElementById(`btnPlayAyah-${targetAyahNo}`);
+
+    if (currentCard) {
+      currentCard.classList.remove('border-slate-200/90', 'bg-slate-50');
+      currentCard.classList.add('border-amber-500', 'ring-2', 'ring-amber-400/50', 'bg-amber-50/40');
+      currentCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    if (currentBtn) {
+      currentBtn.innerHTML = `<i class="fa-solid fa-pause text-[10px]"></i><span>Jeda</span>`;
+      currentBtn.classList.remove('bg-white', 'bg-amber-100', 'text-slate-600', 'text-amber-900', 'border-slate-200', 'border-amber-300');
+      currentBtn.classList.add('bg-amber-600', 'text-white', 'border-amber-600');
+    }
+
+    if (banner && audioInfo) {
+      audioInfo.innerHTML = `Memutar Surah <b>${currentSurahLatinName}</b> &bull; <b>Ayat ${targetAyahNo}</b> dari ${currentSurahTotalAyat} &bull; Qari: Misyari Rasyid`;
+      banner.classList.remove('hidden');
+    }
+
+    try {
+      globalAudio.src = audioUrl;
+      await globalAudio.play();
+    } catch (err) {
+      console.error(err);
+      stopCurrentAudio();
+    }
+  }
+
+  async function playAyatAudio(ayahNo, audioUrl) {
+    const card = document.getElementById(`ayat-${ayahNo}`);
+    const btn = document.getElementById(`btnPlayAyah-${ayahNo}`);
+    const banner = document.getElementById('modalAudioBanner');
+    const audioInfo = document.getElementById('audioPlayingInfo');
+
+    isAutoPlayingSurah = false;
+    selectedAyahForSurahPlay = ayahNo;
+
+    if (currentAudioMode === 'ayah' && currentPlayingAyahNo === ayahNo && !globalAudio.paused) {
+      globalAudio.pause();
+      if (btn) {
+        btn.innerHTML = `<i class="fa-solid fa-play text-[10px]"></i><span>Lanjut</span>`;
+        btn.classList.remove('bg-amber-600', 'text-white', 'border-amber-600');
+        btn.classList.add('bg-amber-100', 'text-amber-900', 'border-amber-300');
+      }
+      if (audioInfo) {
+        audioInfo.innerHTML = `<span class="text-amber-700 italic font-semibold">(Dijeda)</span> Surah <b>${currentSurahLatinName}</b> &bull; <b>Ayat ${ayahNo}</b>`;
+      }
+      return;
+    }
+
+    if (currentAudioMode === 'ayah' && currentPlayingAyahNo === ayahNo && globalAudio.paused && globalAudio.src) {
+      try {
+        await globalAudio.play();
+        if (btn) {
+          btn.innerHTML = `<i class="fa-solid fa-pause text-[10px]"></i><span>Jeda</span>`;
+          btn.classList.remove('bg-white', 'bg-amber-100', 'text-slate-600', 'text-amber-900', 'border-slate-200', 'border-amber-300');
+          btn.classList.add('bg-amber-600', 'text-white', 'border-amber-600');
+        }
+        if (audioInfo) {
+          audioInfo.innerHTML = `Memutar Surah <b>${currentSurahLatinName}</b> &bull; <b>Ayat ${ayahNo}</b> &bull; Qari: Syaikh Misyari Rasyid`;
+          banner.classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      return;
+    }
+
+    stopCurrentAudio();
+
+    if (!audioUrl) {
+      alert('Audio untuk ayat ini belum tersedia.');
+      return;
+    }
+
+    let resolvedAudioUrl = audioUrl;
+    if (resolvedAudioUrl.includes('cdn.alquran.cloud/media/audio/ayah/ar.alafasy/')) {
+      const globalAyahId = resolvedAudioUrl.split('/').pop().trim();
+      resolvedAudioUrl = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyahId}.mp3`;
+    }
+
+    if (btn) {
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[10px]"></i><span>Memuat...</span>`;
+    }
+
+    try {
+      globalAudio.src = resolvedAudioUrl;
+      await globalAudio.play();
+
+      currentAudioMode = 'ayah';
+      currentPlayingAyahNo = ayahNo;
+
+      if (card) {
+        card.classList.remove('border-slate-200/90', 'bg-slate-50');
+        card.classList.add('border-amber-500', 'ring-2', 'ring-amber-400/50', 'bg-amber-50/40');
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      if (btn) {
+        btn.innerHTML = `<i class="fa-solid fa-pause text-[10px]"></i><span>Jeda</span>`;
+        btn.classList.remove('bg-white', 'bg-amber-100', 'text-slate-600', 'text-amber-900', 'border-slate-200', 'border-amber-300');
+        btn.classList.add('bg-amber-600', 'text-white', 'border-amber-600');
+      }
+
+      if (banner && audioInfo) {
+        audioInfo.innerHTML = `Memutar Surah <b>${currentSurahLatinName}</b> &bull; <b>Ayat ${ayahNo}</b> &bull; Qari: Syaikh Misyari Rasyid`;
+        banner.classList.remove('hidden');
+      }
+    } catch (err) {
+      console.error(err);
+      stopCurrentAudio();
+      alert('Tidak dapat memutar audio ayat ini. Silakan periksa koneksi internet Anda.');
+    }
+  }
+
   // Buka Modal Detail Ayat (Load Chunk Pertama 1-30)
   async function openSurahDetail(nomor, namaLatin, namaArab, arti, totalAyat) {
+    stopCurrentAudio();
+    loadedAyatAudioMap = {};
+
     const modal = document.getElementById('ayatModal');
     const title = document.getElementById('modalSurahTitle');
     const subtitle = document.getElementById('modalSurahSubtitle');
@@ -465,6 +856,15 @@ include 'includes/header.php';
     currentSurahArti = arti;
     currentLoadedAyatCount = 0;
     highestVisibleAyah = 1;
+    selectedAyahForSurahPlay = null;
+    hasUserScrolledModal = false;
+    if (listContainer) {
+      listContainer.onscroll = () => {
+        if (listContainer.scrollTop > 80) {
+          hasUserScrolledModal = true;
+        }
+      };
+    }
 
     title.innerHTML = `${namaLatin} <span class="font-arabic font-normal text-amber-700 ml-2">(${namaArab})</span>`;
     subtitle.innerHTML = `Arti: ${arti} &bull; Total: ${totalAyat} Ayat`;
@@ -554,6 +954,37 @@ include 'includes/header.php';
     }
   });
 
+  document.getElementById('btnClosePlaySurahModal').addEventListener('click', () => {
+    document.getElementById('confirmPlaySurahModal').classList.add('hidden');
+  });
+
+  document.getElementById('btnPlaySurahFromStart').addEventListener('click', () => {
+    document.getElementById('confirmPlaySurahModal').classList.add('hidden');
+    startFullSurahFrom(1);
+  });
+
+  document.getElementById('btnPlaySurahFromAyat').addEventListener('click', () => {
+    document.getElementById('confirmPlaySurahModal').classList.add('hidden');
+    startFullSurahFrom(pendingResumeAyahNo || 1);
+  });
+
+  function selectAyahForPlayback(ayahNo, event) {
+    if (event && event.target && event.target.closest('button')) return;
+    if (window.getSelection && window.getSelection().toString().trim().length > 0) return;
+
+    selectedAyahForSurahPlay = ayahNo;
+
+    const card = document.getElementById(`ayat-${ayahNo}`);
+    if (card && currentPlayingAyahNo !== ayahNo) {
+      card.classList.add('border-amber-400', 'ring-2', 'ring-amber-300/40');
+      setTimeout(() => {
+        if (currentPlayingAyahNo !== ayahNo) {
+          card.classList.remove('border-amber-400', 'ring-2', 'ring-amber-300/40');
+        }
+      }, 1200);
+    }
+  }
+
   async function fetchNextAyatChunk() {
     const loadArea = document.getElementById('loadMoreAyatArea');
     const cardsWrapper = document.getElementById('ayatCardsWrapper');
@@ -576,18 +1007,37 @@ include 'includes/header.php';
       if (data.status && data.data) {
         const listAyat = Array.isArray(data.data) ? data.data : [data.data];
 
+        listAyat.forEach(item => {
+          let aUrl = item.audio || '';
+          if (aUrl.includes('cdn.alquran.cloud/media/audio/ayah/ar.alafasy/')) {
+            const globalAyahId = aUrl.split('/').pop().trim();
+            aUrl = `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyahId}.mp3`;
+          }
+          loadedAyatAudioMap[item.ayah] = aUrl;
+        });
+
         const htmlAyat = listAyat.map(ayat => {
           const ayahNo = ayat.ayah;
           const ayahId = `ayat-${ayahNo}`;
+          const audioUrl = loadedAyatAudioMap[ayahNo] || ayat.audio || '';
 
           return `
-            <div id="${ayahId}" class="p-5 sm:p-6 rounded-3xl bg-slate-50 border border-slate-200/90 space-y-4 transition-all duration-300 hover:border-amber-300">
+            <div id="${ayahId}" onclick="selectAyahForPlayback(${ayahNo}, event)" class="p-5 sm:p-6 rounded-3xl bg-slate-50 border border-slate-200/90 space-y-4 transition-all duration-300 hover:border-amber-300 cursor-pointer">
               <div class="flex items-center justify-between border-b border-slate-200/80 pb-3">
                 <div class="flex items-center gap-2">
                   <span class="w-9 h-9 rounded-xl bg-amber-100/80 text-amber-900 text-xs font-extrabold flex items-center justify-center shadow-inner">
                     ${ayahNo}
                   </span>
                   <span class="text-xs text-slate-400 font-medium">Ayat ke-${ayahNo}</span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  ${audioUrl ? `
+                    <button id="btnPlayAyah-${ayahNo}" onclick="playAyatAudio(${ayahNo}, '${audioUrl}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-amber-500 hover:border-amber-500 hover:text-white text-slate-700 text-xs font-bold transition shadow-sm hover:scale-105 active:scale-95" title="Dengarkan Qari Misyari Rasyid untuk ayat ${ayahNo}">
+                      <i class="fa-solid fa-play text-[10px]"></i>
+                      <span>Audio</span>
+                    </button>
+                  ` : ''}
                 </div>
               </div>
 
@@ -667,16 +1117,46 @@ include 'includes/header.php';
   }
 
   function closeAyatModal() {
+    const isAudioActive = currentAudioMode !== null || (globalAudio && !globalAudio.paused);
+
+    if (isAudioActive) {
+      isPendingCloseModal = true;
+      pendingNavigationTarget = null;
+
+      const confirmModal = document.getElementById('confirmSwitchModal');
+      const confirmTitle = document.getElementById('confirmModalTitle');
+      const confirmIcon = document.getElementById('confirmModalIcon');
+      const confirmMsg = document.getElementById('confirmSwitchMessage');
+      const btnProceed = document.getElementById('btnProceedSwitch');
+
+      if (confirmTitle) confirmTitle.textContent = 'Audio Sedang Berjalan';
+      if (confirmIcon) confirmIcon.innerHTML = '<i class="fa-solid fa-volume-high text-amber-600"></i>';
+      if (btnProceed) btnProceed.textContent = 'Ya, Tutup & Hentikan';
+
+      if (confirmMsg) {
+        confirmMsg.innerHTML = `Murottal audio Surah <span class="font-bold text-slate-800">${currentSurahLatinName}</span> masih aktif. Yakin ingin menutup halaman dan menghentikan audio?`;
+      }
+
+      if (confirmModal) confirmModal.classList.remove('hidden');
+      return;
+    }
+
     forceCloseAyatModal();
   }
 
   function forceCloseAyatModal() {
+    stopCurrentAudio();
     document.getElementById('ayatModal').classList.add('hidden');
     document.body.classList.remove('overflow-hidden');
   }
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const confirmPlayModal = document.getElementById('confirmPlaySurahModal');
+      if (confirmPlayModal && !confirmPlayModal.classList.contains('hidden')) {
+        confirmPlayModal.classList.add('hidden');
+        return;
+      }
       const confirmModal = document.getElementById('confirmSwitchModal');
       if (confirmModal && !confirmModal.classList.contains('hidden')) {
         confirmModal.classList.add('hidden');
